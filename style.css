@@ -19,6 +19,9 @@
   gap: 8px;
 }
 .afd-part { display: flex; flex-direction: column; min-width: 0; }
+.afd-part[hidden] { display: none; }
+.afd-mode-month-year .afd-row { grid-template-columns: 1.6fr 1.2fr; }
+.afd-mode-month .afd-row { grid-template-columns: 1fr; max-width: 20em; }
 .afd-cap { color: var(--afd-muted); margin-bottom: 4px; }
 
 .afd select {
@@ -63,4 +66,5 @@
 @media (max-width: 340px) {
   .afd-row { grid-template-columns: 1fr 1fr; }
   .afd-part-month { grid-column: 1 / -1; order: -1; }
+  .afd-mode-month-year .afd-part-month { grid-column: auto; order: 0; }
 }

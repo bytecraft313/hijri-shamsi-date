@@ -1,6 +1,6 @@
-# Afghan date (Solar Hijri) field plug-in for SurveyCTO
+# Hijri Shamsi date field plug-in for SurveyCTO
 
-A SurveyCTO field plug-in that lets enumerators enter dates in the Afghan Solar Hijri calendar, with the Afghan month names (Hamal, Sawr, Jawza … Hoot), and saves the result as a Gregorian date, an Afghan date, or both.
+A SurveyCTO field plug-in that lets enumerators enter dates in the Hijri Shamsi (Solar Hijri) calendar used in Afghanistan, with the Afghan month names (Hamal, Sawr, Jawza … Hoot), and saves the result as a Gregorian date, an Afghan date, or both.
 
 | Dari | Pashto |
 |---|---|
@@ -9,6 +9,7 @@ A SurveyCTO field plug-in that lets enumerators enter dates in the Afghan Solar 
 ## Features
 
 - Day, month and year dropdowns with Afghan month names in Dari, Pashto or English
+- Month-only and month-and-year modes, like SurveyCTO's `month` and `month-year` date appearances
 - Right-to-left layout and Persian digits (۱۴۰۵) for Dari and Pashto
 - Shows the Gregorian equivalent under the picker so enumerators can double-check
 - Handles leap years: 30 Hoot only appears in leap years, and invalid days are cleared when the month or year changes
@@ -18,12 +19,12 @@ A SurveyCTO field plug-in that lets enumerators enter dates in the Afghan Solar 
 
 ## Installation
 
-1. Download `afghan-date.fieldplugin.zip` from the [releases](../../releases) page, or zip the plug-in files yourself (see [Building](#building)).
+1. Download `hijri-shamsi-date.fieldplugin.zip` from the [releases](../../releases) page, or zip the plug-in files yourself (see [Building](#building)).
 2. Attach it to your form definition on your SurveyCTO server.
 3. In your form, use a field of type `text` with this in the appearance column:
 
 ```
-custom-afghan-date
+custom-hijri-shamsi-date
 ```
 
 SurveyCTO only allows field plug-ins on `text`, `integer`, `decimal`, `select_one` and `select_multiple` fields, so this plug-in uses a `text` field rather than a `date` field.
@@ -34,17 +35,18 @@ All parameters are optional and go inside the parentheses in the appearance colu
 
 | Parameter | Values | Default | What it does |
 |---|---|---|---|
-| `save` | `'gregorian'`, `'afghan'`, `'both'` | `'gregorian'` | Format of the saved value (see below) |
+| `appearance` | `'month'`, `'month-year'` | Day, month and year | Asks only for the month, or only for the month and year (see below) |
+| `save` | `'gregorian'`, `'shamsi'`, `'both'` | `'gregorian'` | Format of the saved value (see below) |
 | `labels` | `'dari'`, `'pashto'`, `'english'` | From the form language | Language of month names, captions and buttons |
 | `digits` | `'persian'`, `'latin'` | `'persian'` for Dari and Pashto, `'latin'` for English | Digits shown in the picker |
-| `min_year` | An Afghan year, e.g. `1320` | `1300` | Earliest year in the year list |
-| `max_year` | An Afghan year, e.g. `1406` | The current Afghan year | Latest year in the year list |
+| `min_year` | A Hijri Shamsi year, e.g. `1320` | `1300` | Earliest year in the year list |
+| `max_year` | A Hijri Shamsi year, e.g. `1406` | The current Hijri Shamsi year | Latest year in the year list |
 | `today` | `'no'` | Shown | Hides the Today button |
 
 Example:
 
 ```
-custom-afghan-date(save='both', min_year=1320, today='no')
+custom-hijri-shamsi-date(save='both', min_year=1320, today='no')
 ```
 
 When `labels` is not set, the plug-in looks at the name of the form's current language: names containing "Dari", "Farsi" or "Persian" give Dari, names containing "Pashto" give Pashto, and anything else gives English.
@@ -54,10 +56,23 @@ When `labels` is not set, the plug-in looks at the name of the form's current la
 | `save` | Saved value | Notes |
 |---|---|---|
 | `'gregorian'` | `2026-11-23` | Works directly with `date(${field})` |
-| `'afghan'` | `1405-09-02` | Year-month-day in the Afghan calendar |
+| `'shamsi'` | `1405-09-02` | Year-month-day in the Hijri Shamsi calendar. `'afghan'` is still accepted for older forms |
 | `'both'` | `2026-11-23 1405-09-02` | Split with `selected-at()` |
 
 Choose one format per field and keep it for the whole data collection, otherwise your export will have mixed formats.
+
+### Month and month-year
+
+These work like the `month` and `month-year` appearances of SurveyCTO's `date` field.
+
+| `appearance` | Asks for | Saved value |
+|---|---|---|
+| `'month-year'` | Month and year | The first day of the chosen Hijri Shamsi month, in the `save` format. For Qaws 1405: `2026-11-22` (`'gregorian'`), `1405-09-01` (`'shamsi'`) or `2026-11-22 1405-09-01` (`'both'`) |
+| `'month'` | Month only | The month number, `1` (Hamal) to `12` (Hoot). `save` is ignored, because a month without a year has no Gregorian date |
+
+In `month-year` mode the Gregorian range of the whole month is shown under the picker, e.g. *22 Nov 2026 – 21 Dec 2026*.
+
+Hijri Shamsi months do not line up with Gregorian months, so with `save='gregorian'` the saved day is usually not the 1st. Use `save='shamsi'` or `'both'` if you need the Hijri Shamsi month in your data.
 
 ## XLSForm examples
 
@@ -65,24 +80,36 @@ Choose one format per field and keep it for the whole data collection, otherwise
 
 | type | name | label | appearance | constraint |
 |---|---|---|---|---|
-| text | dob | Respondent date of birth | `custom-afghan-date(save='both', today='no')` | `date(selected-at(., 0)) <= today()` |
+| text | dob | Respondent date of birth | `custom-hijri-shamsi-date(save='both', today='no')` | `date(selected-at(., 0)) <= today()` |
 | calculate | dob_greg | | | |
-| calculate | dob_afghan | | | |
+| calculate | dob_shamsi | | | |
 
 with these calculations:
 
 ```
 dob_greg:   selected-at(${dob}, 0)
-dob_afghan: selected-at(${dob}, 1)
+dob_shamsi: selected-at(${dob}, 1)
 ```
 
 **Future date, saving Gregorian only**
 
 | type | name | label | appearance | constraint |
 |---|---|---|---|---|
-| text | next_visit | Date of next visit | `custom-afghan-date(max_year=1406)` | `date(.) >= today()` |
+| text | next_visit | Date of next visit | `custom-hijri-shamsi-date(max_year=1406)` | `date(.) >= today()` |
 
-A complete test form is included as `afghan_date_test_form.xlsx`.
+**Month and year of arrival**
+
+| type | name | label | appearance |
+|---|---|---|---|
+| text | arrival | When did you arrive? | `custom-hijri-shamsi-date(appearance='month-year', save='shamsi', today='no')` |
+
+**Month of harvest**
+
+| type | name | label | appearance | constraint |
+|---|---|---|---|---|
+| text | harvest_month | In which month is the harvest? | `custom-hijri-shamsi-date(appearance='month', today='no')` | `number(.) >= 1 and number(.) <= 12` |
+
+A complete test form is included as `hijri_shamsi_date_test_form.xlsx`.
 
 ## Month names
 
@@ -103,7 +130,7 @@ A complete test form is included as `afghan_date_test_form.xlsx`.
 
 ## Accuracy
 
-The Afghan calendar uses the same Solar Hijri rules as the Iranian calendar, with different month names. Conversion uses the algorithm from [jalaali-js](https://github.com/jalaali/jalaali-js) and was checked against the ICU Persian calendar for every day from 1925 to 2075 with no mismatches.
+The Afghan Hijri Shamsi calendar uses the same Solar Hijri rules as the Iranian calendar, with different month names. Conversion uses the algorithm from [jalaali-js](https://github.com/jalaali/jalaali-js) and was checked against the ICU Persian calendar for every day from 1925 to 2075 with no mismatches.
 
 ## Files
 
@@ -120,7 +147,7 @@ The Afghan calendar uses the same Solar Hijri rules as the Iranian calendar, wit
 Zip the five plug-in files with no subfolders, and give the zip a name ending in `.fieldplugin.zip`:
 
 ```bash
-zip -j afghan-date.fieldplugin.zip manifest.json template.html style.css script.js cal.js
+zip -j hijri-shamsi-date.fieldplugin.zip manifest.json template.html style.css script.js cal.js
 ```
 
 ## Limitations

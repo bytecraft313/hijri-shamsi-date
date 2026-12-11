@@ -1,13 +1,15 @@
-/* Afghan date (Solar Hijri) field plug-in for SurveyCTO
- * Field type: text.  Appearance: custom-afghan-date(...)
+/* Hijri Shamsi date (Afghan Solar Hijri) field plug-in for SurveyCTO
+ * Field type: text.  Appearance: custom-hijri-shamsi-date(...)
  * Parameters (all optional):
+ *   appearance  'month'      -> asks only for the month; saves the month number (1-12)
+ *               'month-year' -> asks only for the month and year; saves the first day of that month
  *   save      'gregorian' (default) -> 2026-11-23
- *             'afghan'              -> 1405-09-02
+ *             'shamsi'              -> 1405-09-02   ('afghan' is also accepted)
  *             'both'                -> 2026-11-23 1405-09-02
  *   labels    'dari' | 'pashto' | 'english'  (default: from the form language)
  *   digits    'persian' | 'latin'            (default: persian for Dari/Pashto)
- *   min_year  earliest Afghan year in the list (default 1300)
- *   max_year  latest Afghan year in the list   (default: current Afghan year)
+ *   min_year  earliest Hijri Shamsi year in the list (default 1300)
+ *   max_year  latest Hijri Shamsi year in the list   (default: current year)
  *   today     'no' hides the Today button
  */
 
@@ -50,6 +52,11 @@ if (!TEXT[labelsKey]) { labelsKey = 'english'; }
 var T = TEXT[labelsKey];
 var digitMode = param('digits', T.rtl ? 'persian' : 'latin');
 var saveMode = param('save', 'gregorian');
+if (saveMode === 'afghan') { saveMode = 'shamsi'; }
+var mode = param('appearance', 'full');
+if (mode !== 'month' && mode !== 'month-year') { mode = 'full'; }
+var askDay = mode === 'full';
+var askYear = mode !== 'month';
 var showToday = param('today', 'yes') !== 'no';
 
 var now = new Date();
@@ -98,6 +105,9 @@ function build() {
   btnToday.textContent = T.today;
   btnClear.textContent = T.clear;
   btnToday.hidden = !showToday;
+  root.className += ' afd-mode-' + mode;
+  document.getElementById('part-day').hidden = !askDay;
+  document.getElementById('part-year').hidden = !askYear;
 
   addOption(selMonth, '', T.pick);
   for (var m = 1; m <= 12; m += 1) { addOption(selMonth, String(m), T.months[m - 1] + ' (' + num(m) + ')'); }
@@ -114,17 +124,34 @@ function daysFor(jy, jm) {
   return AfghanCal.monthLength(jy, jm);
 }
 
+function gregText(g) {
+  return num(g.gd) + ' ' + GREG_MONTHS[g.gm - 1] + ' ' + num(g.gy);
+}
+
+function showEcho(text) {
+  echo.textContent = T.gregorian + ': ';
+  var iso = document.createElement('bdi');
+  iso.setAttribute('dir', 'ltr');
+  iso.textContent = text;
+  echo.appendChild(iso);
+}
+
 function render() {
-  var jy = +selYear.value, jm = +selMonth.value, jd = +selDay.value;
-  fillDays(daysFor(jy, jm), selDay.value);
-  jd = +selDay.value;
+  var jy = +selYear.value, jm = +selMonth.value, jd;
+  if (mode === 'month') {
+    echo.textContent = '';
+    return jm ? { month: jm } : null;
+  }
+  if (askDay) { fillDays(daysFor(jy, jm), selDay.value); }
+  jd = askDay ? +selDay.value : 1;
   if (jy && jm && jd) {
     var g = AfghanCal.toGregorian(jy, jm, jd);
-    echo.textContent = T.gregorian + ': ';
-    var iso = document.createElement('bdi');
-    iso.setAttribute('dir', 'ltr');
-    iso.textContent = num(g.gd) + ' ' + GREG_MONTHS[g.gm - 1] + ' ' + num(g.gy);
-    echo.appendChild(iso);
+    if (askDay) {
+      showEcho(gregText(g));
+    } else {
+      var last = AfghanCal.toGregorian(jy, jm, AfghanCal.monthLength(jy, jm));
+      showEcho(gregText(g) + ' \u2013 ' + gregText(last));
+    }
     return { af: { jy: jy, jm: jm, jd: jd }, g: g };
   }
   echo.textContent = '';
@@ -134,29 +161,36 @@ function render() {
 function save() {
   var r = render();
   if (!r) { setAnswer(''); return; }
+  if (mode === 'month') { setAnswer(String(r.month)); return; }
   var gStr = r.g.gy + '-' + pad(r.g.gm) + '-' + pad(r.g.gd);
   var aStr = r.af.jy + '-' + pad(r.af.jm) + '-' + pad(r.af.jd);
-  if (saveMode === 'afghan') { setAnswer(aStr); }
+  if (saveMode === 'shamsi') { setAnswer(aStr); }
   else if (saveMode === 'both') { setAnswer(gStr + ' ' + aStr); }
   else { setAnswer(gStr); }
 }
 
 function setSelects(jy, jm, jd) {
-  if (jy > maxYear || jy < minYear) { addOption(selYear, String(jy), num(jy)); }
-  selYear.value = String(jy);
+  if (jy && (jy > maxYear || jy < minYear)) { addOption(selYear, String(jy), num(jy)); }
+  selYear.value = jy ? String(jy) : '';
   selMonth.value = String(jm);
   fillDays(daysFor(jy, jm), jd);
 }
 
 function loadAnswer(value) {
   var parts = String(value || '').split(/\s+/), af = null, i, m;
+  m = /^(\d{1,2})$/.exec(parts[0]);
+  if (m && +m[1] >= 1 && +m[1] <= 12) { af = { jy: 0, jm: +m[1], jd: 0 }; }
   for (i = 0; i < parts.length && !af; i += 1) {
     m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(parts[i]);
     if (!m) { continue; }
     if (+m[1] < 1700) { af = { jy: +m[1], jm: +m[2], jd: +m[3] }; }
     else { af = AfghanCal.toAfghan(+m[1], +m[2], +m[3]); }
   }
-  if (af) { setSelects(af.jy, af.jm, af.jd); }
+  if (af) {
+    if (mode === 'month') { af.jy = 0; }
+    if (!askDay) { af.jd = 0; }
+    setSelects(af.jy, af.jm, af.jd);
+  }
   render();
 }
 
@@ -168,7 +202,7 @@ function clearAnswer() {
   echo.textContent = '';
 }
 function setFocus() {
-  if (!fieldProperties.READONLY) { selDay.focus(); }
+  if (!fieldProperties.READONLY) { (askDay ? selDay : selMonth).focus(); }
 }
 
 /* Wiring */
